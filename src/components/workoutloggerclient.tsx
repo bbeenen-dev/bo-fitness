@@ -39,7 +39,6 @@ export function WorkoutLoggerClient({
   trainingSessionId,
   scheduledDate,
   workoutName,
-  muscleGroupName,
   defaultSets,
   initialStartedAt,
   initialEndedAt,
@@ -50,12 +49,24 @@ export function WorkoutLoggerClient({
   const router = useRouter()
   const [startedAt, setStartedAt] = useState<string | null>(initialStartedAt)
   const [endedAt, setEndedAt] = useState<string | null>(initialEndedAt)
+  const [isPaused, setIsPaused] = useState<boolean>(false)
+  const [accumulatedSeconds, setAccumulatedSeconds] = useState<number>(() => {
+    if (!initialStartedAt) return 0
+    const startMs = new Date(initialStartedAt).getTime()
+    const endMs = initialEndedAt ? new Date(initialEndedAt).getTime() : Date.now()
+    return Math.max(0, Math.floor((endMs - startMs) / 1000))
+  })
+  const [segmentStartMs, setSegmentStartMs] = useState<number | null>(() =>
+    initialStartedAt && !initialEndedAt
+      ? new Date(initialStartedAt).getTime()
+      : null
+  )
   const [effort, setEffort] = useState<'light' | 'neutral' | 'heavy'>(
     initialEffort ?? 'neutral'
   )
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0)
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(accumulatedSeconds)
 
   const totalSets = Math.max(defaultSets || 3, 3)
 
@@ -76,24 +87,23 @@ export function WorkoutLoggerClient({
   )
 
   useEffect(() => {
-    if (!startedAt) {
-      setElapsedSeconds(0)
-      return
-    }
-    const startMs = new Date(startedAt).getTime()
-    if (endedAt) {
-      const endMs = new Date(endedAt).getTime()
-      setElapsedSeconds(Math.max(0, Math.floor((endMs - startMs) / 1000)))
+    if (isPaused || segmentStartMs === null || endedAt) {
+      setElapsedSeconds(accumulatedSeconds)
       return
     }
 
     const update = () => {
-      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startMs) / 1000)))
+      const currentSegment = Math.max(
+        0,
+        Math.floor((Date.now() - segmentStartMs) / 1000)
+      )
+      setElapsedSeconds(accumulatedSeconds + currentSegment)
     }
+
     update()
     const timer = setInterval(update, 1000)
     return () => clearInterval(timer)
-  }, [startedAt, endedAt])
+  }, [accumulatedSeconds, segmentStartMs, isPaused, endedAt])
 
   function formatDuration(sec: number) {
     const mins = Math.floor(sec / 60)
@@ -101,40 +111,66 @@ export function WorkoutLoggerClient({
     return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
   }
 
+  function formatPrevSet(row: SetInputRow) {
+    if (!row.prefillWeight && !row.prefillReps) return '—'
+    return `${row.prefillWeight || '0'}×${row.prefillReps || '0'}`
+  }
+
   async function handleStart() {
-    const now = new Date().toISOString()
-    setStartedAt(now)
+    const nowIso = new Date().toISOString()
+    const nowMs = Date.now()
     setEndedAt(null)
+    setIsPaused(false)
+    setSegmentStartMs(nowMs)
+
+    const effectiveStart = startedAt ?? nowIso
+    if (!startedAt) {
+      setStartedAt(nowIso)
+    }
+
     const supabase = createClient()
     await supabase
       .from('session_workouts')
-      .update({ started_at: now, ended_at: null })
+      .update({ started_at: effectiveStart, ended_at: null })
       .eq('id', sessionWorkoutId)
   }
 
+  function handlePause() {
+    if (isPaused || segmentStartMs === null || endedAt) return
+    const currentSegment = Math.max(
+      0,
+      Math.floor((Date.now() - segmentStartMs) / 1000)
+    )
+    const nextTotal = accumulatedSeconds + currentSegment
+    setAccumulatedSeconds(nextTotal)
+    setElapsedSeconds(nextTotal)
+    setSegmentStartMs(null)
+    setIsPaused(true)
+  }
+
   async function handleStop() {
-    const now = new Date().toISOString()
-    setEndedAt(now)
+    const nowIso = new Date().toISOString()
+    let finalSeconds = accumulatedSeconds
+    if (!isPaused && segmentStartMs !== null && !endedAt) {
+      finalSeconds += Math.max(0, Math.floor((Date.now() - segmentStartMs) / 1000))
+    }
+
+    setAccumulatedSeconds(finalSeconds)
+    setElapsedSeconds(finalSeconds)
+    setSegmentStartMs(null)
+    setIsPaused(false)
+    setEndedAt(nowIso)
+
     const supabase = createClient()
     await supabase
       .from('session_workouts')
-      .update({ ended_at: now })
+      .update({ ended_at: nowIso })
       .eq('id', sessionWorkoutId)
   }
 
   function updateRow(index: number, field: 'weight_kg' | 'reps', value: string) {
     setRows((prev) =>
       prev.map((r, i) => (i === index ? { ...r, [field]: value } : r))
-    )
-  }
-
-  function applyPrefillToAll() {
-    setRows((prev) =>
-      prev.map((r) => ({
-        ...r,
-        weight_kg: r.weight_kg || r.prefillWeight,
-        reps: r.reps || r.prefillReps,
-      }))
     )
   }
 
@@ -210,178 +246,161 @@ export function WorkoutLoggerClient({
     router.refresh()
   }
 
+  const isRunning = Boolean(segmentStartMs !== null && !isPaused && !endedAt)
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">
-            {muscleGroupName}
-          </span>
-          <span className="rounded-full border border-zinc-700 bg-zinc-800 px-3 py-0.5 text-xs font-medium text-zinc-300 tabular-nums">
-            {totalSets} sets
-          </span>
-        </div>
+    <div className="mx-auto max-w-2xl space-y-3 px-2 py-2 text-white">
+      <h1 className="text-2xl font-black tracking-wide text-white uppercase">
+        {workoutName}
+      </h1>
 
-        <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">
-          {workoutName}
-        </h1>
+      {/* Gecentreerde klok */}
+      <div className="rounded-3xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-center">
+        <p className="font-mono text-4xl font-black tracking-wider text-white tabular-nums">
+          {formatDuration(elapsedSeconds)}
+        </p>
+      </div>
 
-        {/* Timer & Start / Gereed-knoppen */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleStart}
-              disabled={Boolean(startedAt && !endedAt)}
-              className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-40"
-            >
-              {startedAt ? 'gestart' : 'start'}
-            </button>
+      {/* Start / Pauze / Stop */}
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={handleStart}
+          disabled={isRunning}
+          className={`flex min-h-12 items-center justify-center rounded-2xl px-2 py-2.5 text-sm font-black tracking-wide text-white uppercase transition-colors disabled:opacity-40 ${
+            isRunning
+              ? 'border-2 border-white bg-zinc-800'
+              : 'border border-zinc-700 bg-zinc-900 hover:bg-zinc-800'
+          }`}
+        >
+          START
+        </button>
 
-            <button
-              type="button"
-              onClick={handleStop}
-              disabled={!startedAt || Boolean(endedAt)}
-              className="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-700 disabled:opacity-35"
-            >
-              gereed / stop
-            </button>
-          </div>
+        <button
+          type="button"
+          onClick={handlePause}
+          disabled={!isRunning}
+          className={`flex min-h-12 items-center justify-center rounded-2xl px-2 py-2.5 text-sm font-black tracking-wide text-white uppercase transition-colors disabled:opacity-40 ${
+            isPaused
+              ? 'border-2 border-white bg-zinc-800'
+              : 'border border-zinc-700 bg-zinc-900 hover:bg-zinc-800'
+          }`}
+        >
+          PAUZE
+        </button>
 
-          <div className="text-right">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-              klok
-            </p>
-            <p className="font-mono text-xl font-bold text-emerald-400 tabular-nums">
-              {formatDuration(elapsedSeconds)}
-            </p>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={handleStop}
+          disabled={!startedAt && !isRunning}
+          className="flex min-h-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-900 px-2 py-2.5 text-sm font-black tracking-wide text-white uppercase transition-colors hover:bg-zinc-800 disabled:opacity-40"
+        >
+          STOP
+        </button>
+      </div>
 
-        {/* Sets met grijze prefill */}
-        <div className="mt-6 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-              setregistratie
-            </h2>
-            {previousSets.length > 0 && (
-              <button
-                type="button"
-                onClick={applyPrefillToAll}
-                className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                vorige waarden invullen
-              </button>
-            )}
-          </div>
+      {/* Kolomkoppen: #, KG, REPS, VORIGE */}
+      <div className="grid grid-cols-12 items-center gap-2 px-2 pt-1 text-xs font-black tracking-wider text-white uppercase">
+        <span className="col-span-2 text-center">#</span>
+        <span className="col-span-3 text-center">KG</span>
+        <span className="col-span-3 text-center">REPS</span>
+        <span className="col-span-4 text-center">VORIGE</span>
+      </div>
 
-          <div className="space-y-2.5">
-            {rows.map((row, idx) => (
-              <div
-                key={row.set_number}
-                className="grid grid-cols-12 items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5"
-              >
-                <div className="col-span-3 flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-800 text-xs font-bold text-zinc-200 tabular-nums">
-                    {row.set_number}
-                  </span>
-                  <span className="text-xs font-medium text-zinc-400">set</span>
-                </div>
-
-                <div className="col-span-5">
-                  <label className="block text-[11px] font-medium text-zinc-400">
-                    gewicht (kg)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    inputMode="decimal"
-                    value={row.weight_kg}
-                    placeholder={row.prefillWeight || '0'}
-                    onChange={(e) => updateRow(idx, 'weight_kg', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-white tabular-nums placeholder:font-normal placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                <div className="col-span-4">
-                  <label className="block text-[11px] font-medium text-zinc-400">
-                    herhalingen
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={row.reps}
-                    placeholder={row.prefillReps || '0'}
-                    onChange={(e) => updateRow(idx, 'reps', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-white tabular-nums placeholder:font-normal placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <p className="text-xs text-zinc-500">
-            grijze waarden tonen je vorige keer; leeg gelaten velden nemen die waarde automatisch over bij opslaan.
-          </p>
-        </div>
-
-        {/* Ervaren zwaarte */}
-        <div className="mt-6">
-          <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
-            ervaren zwaarte
-          </h2>
-          <div className="grid grid-cols-3 gap-2.5">
-            {(
-              [
-                { value: 'light', label: 'licht' },
-                { value: 'neutral', label: 'neutraal' },
-                { value: 'heavy', label: 'zwaar' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setEffort(opt.value)}
-                className={`rounded-xl border py-2.5 text-sm font-semibold transition-colors ${
-                  effort === opt.value
-                    ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
-                    : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600 hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {errorMsg && (
-          <div className="mt-4 rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-300">
-            {errorMsg}
-          </div>
-        )}
-
-        {/* Opslaan & terug */}
-        <div className="mt-7 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="flex-1 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50 sm:flex-none"
+      {/* Sets */}
+      <div className="space-y-2">
+        {rows.map((row, idx) => (
+          <div
+            key={row.set_number}
+            className="grid grid-cols-12 items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900 px-2.5 py-2"
           >
-            {saving ? 'opslaan...' : 'opslaan'}
-          </button>
+            <div className="col-span-2 text-center text-lg font-black text-white tabular-nums">
+              {row.set_number}
+            </div>
 
+            <div className="col-span-3">
+              <input
+                type="number"
+                step="0.5"
+                inputMode="decimal"
+                aria-label={`Set ${row.set_number} KG`}
+                value={row.weight_kg}
+                placeholder={row.prefillWeight || '0'}
+                onChange={(e) => updateRow(idx, 'weight_kg', e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-center text-base font-black text-white tabular-nums placeholder:font-bold placeholder:text-zinc-500 focus:border-white focus:outline-none"
+              />
+            </div>
+
+            <div className="col-span-3">
+              <input
+                type="number"
+                inputMode="numeric"
+                aria-label={`Set ${row.set_number} REPS`}
+                value={row.reps}
+                placeholder={row.prefillReps || '0'}
+                onChange={(e) => updateRow(idx, 'reps', e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-center text-base font-black text-white tabular-nums placeholder:font-bold placeholder:text-zinc-500 focus:border-white focus:outline-none"
+              />
+            </div>
+
+            <div className="col-span-4 text-center text-sm font-black text-zinc-300 tabular-nums">
+              {formatPrevSet(row)}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Ervaren zwaarte */}
+      <div className="grid grid-cols-3 gap-2 pt-1">
+        {(
+          [
+            { value: 'light', label: 'LICHT' },
+            { value: 'neutral', label: 'NEUTRAAL' },
+            { value: 'heavy', label: 'ZWAAR' },
+          ] as const
+        ).map((opt) => (
           <button
+            key={opt.value}
             type="button"
-            onClick={() => {
-              router.push(`/dashboard/training?date=${scheduledDate}`)
-              router.refresh()
-            }}
-            className="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm font-semibold text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+            onClick={() => setEffort(opt.value)}
+            className={`min-h-12 rounded-2xl px-2 py-2.5 text-sm font-black tracking-wide text-white uppercase transition-colors ${
+              effort === opt.value
+                ? 'border-2 border-white bg-zinc-800'
+                : 'border border-zinc-800 bg-zinc-900 hover:border-zinc-600'
+            }`}
           >
-            annuleren
+            {opt.label}
           </button>
+        ))}
+      </div>
+
+      {errorMsg && (
+        <div className="rounded-2xl border border-rose-500/50 bg-zinc-900 px-4 py-3 text-sm font-black text-white uppercase">
+          {errorMsg}
         </div>
+      )}
+
+      {/* Opslaan & Annuleren */}
+      <div className="grid grid-cols-2 gap-2.5 pt-1">
+        <button
+          type="button"
+          disabled={saving}
+          onClick={handleSave}
+          className="flex min-h-12 items-center justify-center rounded-2xl border-2 border-white bg-zinc-900 px-4 py-3 text-base font-black tracking-wide text-white uppercase transition-colors hover:bg-zinc-800 disabled:opacity-40"
+        >
+          {saving ? 'OPSLAAN...' : 'OPSLAAN'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            router.push(`/dashboard/training?date=${scheduledDate}`)
+            router.refresh()
+          }}
+          className="flex min-h-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base font-black tracking-wide text-white uppercase transition-colors hover:bg-zinc-800"
+        >
+          ANNULEREN
+        </button>
       </div>
     </div>
   )
