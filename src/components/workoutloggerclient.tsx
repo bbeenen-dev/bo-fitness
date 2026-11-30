@@ -22,6 +22,7 @@ type Props = {
   userId: string
   sessionWorkoutId: string
   trainingSessionId: string
+  scheduledDate: string
   workoutName: string
   muscleGroupName: string
   defaultSets: number
@@ -36,6 +37,7 @@ export function WorkoutLoggerClient({
   userId,
   sessionWorkoutId,
   trainingSessionId,
+  scheduledDate,
   workoutName,
   muscleGroupName,
   defaultSets,
@@ -204,7 +206,7 @@ export function WorkoutLoggerClient({
     }
 
     setSaving(false)
-    router.push('/dashboard/volgende')
+    router.push(`/dashboard/training?date=${scheduledDate}`)
     router.refresh()
   }
 
@@ -371,7 +373,10 @@ export function WorkoutLoggerClient({
 
           <button
             type="button"
-            onClick={() => router.push('/dashboard/volgende')}
+            onClick={() => {
+              router.push(`/dashboard/training?date=${scheduledDate}`)
+              router.refresh()
+            }}
             className="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm font-semibold text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
           >
             annuleren

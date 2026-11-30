@@ -18,7 +18,6 @@ export default async function LogWorkoutPage({ params }: LogPageProps) {
     redirect('/login')
   }
 
-  // Haal de gekozen session_workout op inclusief workout-info en eventuele huidige sets
   const { data: sw } = await supabase
     .from('session_workouts')
     .select(
@@ -49,7 +48,15 @@ export default async function LogWorkoutPage({ params }: LogPageProps) {
     notFound()
   }
 
-  // Zoek de laatst afgeronde uitvoering van DEZELFDE workout voor de grijze prefill
+  const { data: parentSession } = await supabase
+    .from('training_sessions')
+    .select('scheduled_date')
+    .eq('id', sw.training_session_id)
+    .maybeSingle()
+
+  const scheduledDate =
+    parentSession?.scheduled_date ?? new Date().toISOString().slice(0, 10)
+
   const { data: previousSw } = await supabase
     .from('session_workouts')
     .select(
@@ -83,6 +90,7 @@ export default async function LogWorkoutPage({ params }: LogPageProps) {
         userId={user.id}
         sessionWorkoutId={sw.id}
         trainingSessionId={sw.training_session_id}
+        scheduledDate={scheduledDate}
         workoutName={workoutInfo?.name ?? 'workout'}
         muscleGroupName={workoutInfo?.muscle_groups?.name ?? ''}
         defaultSets={workoutInfo?.default_sets ?? 3}
