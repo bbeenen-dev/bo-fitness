@@ -2,18 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  Plus,
-  ChevronRight,
-  ArrowLeft,
-  Save,
-  AlertTriangle,
-  Pencil,
-  Check,
-  Dumbbell,
-} from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { MuscleBodyDiagram } from '@/components/musclebodydiagram'
 
 export type LibraryMuscleGroup = {
   id: string
@@ -46,21 +35,16 @@ export function BibliotheekClient({
     useState<LibraryMuscleGroup[]>(initialMuscleGroups)
   const [workouts, setWorkouts] = useState<LibraryWorkout[]>(initialWorkouts)
 
-  // Navigatie binnen bibliotheek: null = spiergroepen-overzicht, string = geselecteerde spiergroep
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
 
-  // Nieuwe spiergroep toevoegen
   const [showAddGroup, setShowAddGroup] = useState(false)
   const [newGroupName, setNewGroupName] = useState('')
   const [newGroupFrequent, setNewGroupFrequent] = useState(false)
 
-  // Spiergroep hernoemen / instellingen bewerken
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null)
   const [groupDraftName, setGroupDraftName] = useState('')
   const [groupDraftFrequent, setGroupDraftFrequent] = useState(false)
 
-  // Workout aanmaken / bewerken binnen actieve spiergroep
-  // 'new' = nieuwe workout, string (workout id) = bestaande workout bewerken, null = geen formulier open
   const [editingWorkoutId, setEditingWorkoutId] = useState<string | 'new' | null>(
     null
   )
@@ -85,7 +69,6 @@ export function BibliotheekClient({
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [workouts, activeGroupId])
 
-  // Controleren of er niet-opgeslagen wijzigingen zijn
   const isGroupDirty = useMemo(() => {
     if (!editingGroupId) return false
     const orig = muscleGroups.find((g) => g.id === editingGroupId)
@@ -118,7 +101,6 @@ export function BibliotheekClient({
 
   const hasUnsavedChanges = isGroupDirty || isWorkoutDirty
 
-  // Browser-waarschuwing bij sluiten/verversen met niet-opgeslagen wijzigingen
   useEffect(() => {
     function handleBeforeUnload(e: BeforeUnloadEvent) {
       if (!hasUnsavedChanges) return
@@ -132,7 +114,7 @@ export function BibliotheekClient({
   function confirmDiscardIfDirty(): boolean {
     if (!hasUnsavedChanges) return true
     return window.confirm(
-      'Je hebt wijzigingen aangebracht die nog niet zijn opgeslagen. Weet je zeker dat je wilt doorgaan zonder op te slaan?'
+      'WIJZIGINGEN ZIJN NOG NIET OPGESLAGEN. VERDERGAAN ZONDER OPSLAAN?'
     )
   }
 
@@ -212,7 +194,7 @@ export function BibliotheekClient({
     setSaving(false)
 
     if (error || !data) {
-      setErrorMsg(error?.message ?? 'kon spiergroep niet toevoegen.')
+      setErrorMsg(error?.message ?? 'OPSLAAN MISLUKT.')
       return
     }
 
@@ -220,7 +202,7 @@ export function BibliotheekClient({
     setNewGroupName('')
     setNewGroupFrequent(false)
     setShowAddGroup(false)
-    setFeedback(`spiergroep "${data.name}" toegevoegd.`)
+    setFeedback('SPIERGROEP TOEGEVOEGD')
     router.refresh()
   }
 
@@ -262,7 +244,7 @@ export function BibliotheekClient({
       )
     )
     setEditingGroupId(null)
-    setFeedback('wijzigingen aan spiergroep opgeslagen.')
+    setFeedback('WIJZIGINGEN OPGESLAGEN')
     router.refresh()
   }
 
@@ -272,7 +254,7 @@ export function BibliotheekClient({
 
     const trimmedName = wName.trim()
     if (!trimmedName) {
-      setErrorMsg('vul een naam voor de workout in.')
+      setErrorMsg('NAAM IS VERPLICHT')
       return
     }
 
@@ -304,13 +286,13 @@ export function BibliotheekClient({
       setSaving(false)
 
       if (error || !data) {
-        setErrorMsg(error?.message ?? 'kon workout niet aanmaken.')
+        setErrorMsg(error?.message ?? 'OPSLAAN MISLUKT.')
         return
       }
 
       setWorkouts((prev) => [...prev, data as LibraryWorkout])
       setEditingWorkoutId(null)
-      setFeedback(`workout "${trimmedName}" opgeslagen.`)
+      setFeedback('WORKOUT OPGESLAGEN')
       router.refresh()
       return
     }
@@ -346,111 +328,92 @@ export function BibliotheekClient({
       )
     )
     setEditingWorkoutId(null)
-    setFeedback('wijzigingen opgeslagen.')
+    setFeedback('WIJZIGINGEN OPGESLAGEN')
     router.refresh()
   }
 
   return (
-    <div className="space-y-4">
-      {/* Melding bij niet-opgeslagen wijzigingen */}
+    <div className="space-y-4 text-white">
+      <h1 className="text-3xl font-black tracking-wide text-white uppercase sm:text-4xl">
+        BIBLIOTHEEK
+      </h1>
+
       {hasUnsavedChanges && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-500/50 bg-amber-950/40 px-4 py-3 text-xs font-semibold text-amber-200">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-amber-400" />
-          <span>
-            je hebt wijzigingen aangebracht die nog niet zijn opgeslagen. druk op{' '}
-            <strong className="text-white">wijzigingen opslaan</strong> om ze te bewaren.
-          </span>
+        <div className="rounded-3xl border border-amber-400/60 bg-zinc-900 px-5 py-4 text-sm font-black tracking-wide text-white uppercase">
+          NIET OPGESLAGEN WIJZIGINGEN
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-2xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm font-medium text-red-200">
+        <div className="rounded-3xl border border-rose-500/60 bg-zinc-900 px-5 py-4 text-sm font-black tracking-wide text-white uppercase">
           {errorMsg}
         </div>
       )}
 
       {feedback && (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-xs font-semibold text-emerald-300">
-          <Check className="h-4 w-4 shrink-0" />
-          <span>{feedback}</span>
+        <div className="rounded-3xl border border-emerald-400/60 bg-zinc-900 px-5 py-4 text-sm font-black tracking-wide text-white uppercase">
+          {feedback}
         </div>
       )}
 
-      {/* NIVEAU 1: Overzicht spiergroepen */}
       {!activeGroup ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3 rounded-3xl border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-sm font-semibold text-zinc-300">
-              tik op een spiergroep om workouts te beheren
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                if (!confirmDiscardIfDirty()) return
-                setShowAddGroup((v) => !v)
-              }}
-              className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-zinc-950 transition-all active:scale-95 hover:bg-emerald-400"
-            >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              <span>spiergroep</span>
-            </button>
-          </div>
+        <div className="space-y-3.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirmDiscardIfDirty()) return
+              setShowAddGroup((v) => !v)
+            }}
+            className="flex min-h-16 w-full items-center justify-center rounded-3xl border-2 border-white bg-zinc-900 px-6 py-4 text-lg font-black tracking-wide text-white uppercase transition-colors hover:bg-zinc-800 sm:text-xl"
+          >
+            + SPIERGROEP
+          </button>
 
-          {/* Formulier nieuwe spiergroep */}
           {showAddGroup && (
             <form
               onSubmit={(e) => void handleCreateMuscleGroup(e)}
-              className="space-y-4 rounded-3xl border border-emerald-500/40 bg-zinc-900 p-5"
+              className="space-y-4 rounded-3xl border-2 border-white bg-zinc-900 p-5"
             >
-              <h2 className="text-base font-bold text-white">
-                nieuwe spiergroep toevoegen
-              </h2>
+              <input
+                type="text"
+                required
+                aria-label="Naam spiergroep"
+                placeholder="SPIERGROEP"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                className="min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-4 text-lg font-black tracking-wide text-white uppercase placeholder:text-zinc-500 focus:border-white focus:outline-none"
+              />
 
-              <label className="block space-y-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  naam spiergroep
-                </span>
-                <input
-                  type="text"
-                  required
-                  placeholder="bijv. borst, rug, schouders, benen..."
-                  value={newGroupName}
-                  onChange={(e) => setNewGroupName(e.target.value)}
-                  className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-4 text-sm font-semibold text-white focus:border-emerald-400 focus:outline-none"
-                />
-              </label>
-
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-zinc-300">
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 text-sm font-black tracking-wide text-white uppercase">
                 <input
                   type="checkbox"
                   checked={newGroupFrequent}
                   onChange={(e) => setNewGroupFrequent(e.target.checked)}
-                  className="h-5 w-5 rounded border-zinc-600 bg-zinc-950 text-emerald-500"
+                  className="h-5 w-5 rounded border-zinc-600 bg-zinc-950"
                 />
-                <span>mag vaker herhaald worden in auto-planner (zoals core)</span>
+                <span>VAKER HERHALEN</span>
               </label>
 
-              <div className="flex gap-2.5">
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="submit"
                   disabled={saving || !newGroupName.trim()}
-                  className="min-h-12 flex-1 rounded-2xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-zinc-950 hover:bg-emerald-400 disabled:opacity-40"
+                  className="min-h-14 rounded-2xl border-2 border-white bg-zinc-800 px-4 py-3 text-base font-black tracking-wide text-white uppercase hover:bg-zinc-700 disabled:opacity-40"
                 >
-                  {saving ? 'opslaan...' : 'spiergroep opslaan'}
+                  {saving ? 'OPSLAAN...' : 'OPSLAAN'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAddGroup(false)}
-                  className="min-h-12 rounded-2xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-bold text-zinc-300"
+                  className="min-h-14 rounded-2xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-base font-black tracking-wide text-white uppercase hover:bg-zinc-800"
                 >
-                  annuleren
+                  ANNULEREN
                 </button>
               </div>
             </form>
           )}
 
-          {/* Lijst met spiergroepen */}
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {muscleGroups.map((group) => {
               const count = workouts.filter(
                 (w) => w.muscle_group_id === group.id
@@ -460,57 +423,46 @@ export function BibliotheekClient({
               return (
                 <div
                   key={group.id}
-                  className="rounded-3xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-zinc-700"
+                  className="rounded-3xl border border-zinc-800 bg-zinc-900 p-4"
                 >
                   {isEditingThis ? (
                     <form
                       onSubmit={(e) => void handleSaveMuscleGroup(e)}
                       className="space-y-4"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                          spiergroep bewerken
-                        </span>
-                        {isGroupDirty && (
-                          <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-                            niet opgeslagen
-                          </span>
-                        )}
-                      </div>
-
                       <input
                         type="text"
                         required
+                        aria-label="Bewerk spiergroep"
                         value={groupDraftName}
                         onChange={(e) => setGroupDraftName(e.target.value)}
-                        className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-4 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none"
+                        className="min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-4 text-lg font-black tracking-wide text-white uppercase focus:border-white focus:outline-none"
                       />
 
-                      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-zinc-300">
+                      <label className="flex min-h-12 cursor-pointer items-center gap-3 text-sm font-black tracking-wide text-white uppercase">
                         <input
                           type="checkbox"
                           checked={groupDraftFrequent}
                           onChange={(e) => setGroupDraftFrequent(e.target.checked)}
-                          className="h-5 w-5 rounded border-zinc-600 bg-zinc-950 text-emerald-500"
+                          className="h-5 w-5 rounded border-zinc-600 bg-zinc-950"
                         />
-                        <span>mag vaker herhaald worden (core-regel)</span>
+                        <span>VAKER HERHALEN</span>
                       </label>
 
-                      <div className="flex gap-2.5">
+                      <div className="grid grid-cols-2 gap-3">
                         <button
                           type="submit"
                           disabled={saving || !groupDraftName.trim()}
-                          className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-zinc-950 hover:bg-emerald-400 disabled:opacity-40"
+                          className="min-h-14 rounded-2xl border-2 border-white bg-zinc-800 px-4 py-3 text-base font-black tracking-wide text-white uppercase hover:bg-zinc-700 disabled:opacity-40"
                         >
-                          <Save className="h-4 w-4" />
-                          <span>wijzigingen opslaan</span>
+                          OPSLAAN
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingGroupId(null)}
-                          className="min-h-12 rounded-2xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-bold text-zinc-300"
+                          className="min-h-14 rounded-2xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-base font-black tracking-wide text-white uppercase hover:bg-zinc-800"
                         >
-                          sluiten
+                          SLUITEN
                         </button>
                       </div>
                     </form>
@@ -519,43 +471,23 @@ export function BibliotheekClient({
                       <button
                         type="button"
                         onClick={() => openGroup(group.id)}
-                        className="flex flex-1 items-center gap-3.5 text-left"
+                        className="flex min-h-14 flex-1 flex-col justify-center text-left"
                       >
-                        <MuscleBodyDiagram
-                          activeMuscleGroup={group.name}
-                          compact
-                        />
-                        <div>
-                          <h2 className="text-lg font-extrabold text-white">
-                            {group.name}
-                          </h2>
-                          <p className="text-xs text-zinc-400 tabular-nums">
-                            {count} {count === 1 ? 'workout' : 'workouts'}
-                            {group.allows_frequent_repeat
-                              ? ' • frequente herhaling'
-                              : ''}
-                          </p>
-                        </div>
+                        <span className="text-xl font-black tracking-wide text-white uppercase sm:text-2xl">
+                          {group.name}
+                        </span>
+                        <span className="mt-0.5 text-sm font-extrabold tracking-wider text-zinc-400 uppercase tabular-nums">
+                          {count} {count === 1 ? 'WORKOUT' : 'WORKOUTS'}
+                        </span>
                       </button>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          aria-label={`Naam van ${group.name} wijzigen`}
-                          onClick={() => startEditGroup(group)}
-                          className="flex h-11 w-11 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-800 text-zinc-300 transition-colors hover:border-emerald-500/50 hover:text-emerald-300"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Workouts van ${group.name} openen`}
-                          onClick={() => openGroup(group.id)}
-                          className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-800 text-emerald-400 transition-colors hover:bg-zinc-700"
-                        >
-                          <ChevronRight className="h-5 w-5" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => startEditGroup(group)}
+                        className="flex min-h-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-black tracking-wide text-white uppercase transition-colors hover:border-white hover:bg-zinc-800"
+                      >
+                        BEWERK
+                      </button>
                     </div>
                   )}
                 </div>
@@ -564,76 +496,50 @@ export function BibliotheekClient({
           </div>
         </div>
       ) : (
-        /* NIVEAU 2: Workouts binnen gekozen spiergroep */
-        <div className="space-y-4">
-          {/* Header met terug-knop en + knop bovenin voor nieuwe workout */}
-          <div className="flex items-center justify-between gap-3 rounded-3xl border border-emerald-500/30 bg-zinc-900 p-4">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={backToGroups}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-800 text-zinc-200 hover:border-zinc-600"
-                aria-label="Terug naar spiergroepen"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </button>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                  spiergroep
-                </p>
-                <h2 className="text-xl font-extrabold text-white">
-                  {activeGroup.name}
-                </h2>
-              </div>
-            </div>
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={backToGroups}
+              className="flex min-h-14 items-center justify-center rounded-3xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base font-black tracking-wide text-white uppercase transition-colors hover:bg-zinc-800"
+            >
+              TERUG
+            </button>
 
             <button
               type="button"
               onClick={startNewWorkout}
-              className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-zinc-950 transition-all active:scale-95 hover:bg-emerald-400"
+              className="flex min-h-14 items-center justify-center rounded-3xl border-2 border-white bg-zinc-900 px-4 py-3 text-base font-black tracking-wide text-white uppercase transition-colors hover:bg-zinc-800"
             >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              <span>nieuwe workout</span>
+              + WORKOUT
             </button>
           </div>
 
-          {/* Formulier voor nieuwe workout of bewerken van bestaande workout */}
+          <div className="rounded-3xl border border-zinc-800 bg-zinc-900 px-6 py-4">
+            <h2 className="text-2xl font-black tracking-wide text-white uppercase">
+              {activeGroup.name}
+            </h2>
+          </div>
+
           {editingWorkoutId && (
             <form
               onSubmit={(e) => void handleSaveWorkout(e)}
-              className="space-y-4 rounded-3xl border border-emerald-500/40 bg-zinc-900 p-5"
+              className="space-y-4 rounded-3xl border-2 border-white bg-zinc-900 p-5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-extrabold text-white">
-                  {editingWorkoutId === 'new'
-                    ? `nieuwe workout in ${activeGroup.name}`
-                    : 'workout bewerken'}
-                </h3>
-                {isWorkoutDirty && (
-                  <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-                    niet opgeslagen
-                  </span>
-                )}
-              </div>
-
-              <label className="block space-y-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  naam workout
-                </span>
-                <input
-                  type="text"
-                  required
-                  placeholder="bijv. incline dumbbell press"
-                  value={wName}
-                  onChange={(e) => setWName(e.target.value)}
-                  className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-4 text-sm font-semibold text-white focus:border-emerald-400 focus:outline-none"
-                />
-              </label>
+              <input
+                type="text"
+                required
+                aria-label="Naam workout"
+                placeholder="NAAM WORKOUT"
+                value={wName}
+                onChange={(e) => setWName(e.target.value)}
+                className="min-h-14 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-4 text-lg font-black tracking-wide text-white uppercase placeholder:text-zinc-500 focus:border-white focus:outline-none"
+              />
 
               <div className="grid grid-cols-3 gap-2.5">
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    duur (min)
+                <label className="space-y-1 text-center">
+                  <span className="block text-xs font-black tracking-wider text-zinc-400 uppercase">
+                    MIN
                   </span>
                   <input
                     type="number"
@@ -642,13 +548,13 @@ export function BibliotheekClient({
                     required
                     value={wDuration}
                     onChange={(e) => setWDuration(e.target.value)}
-                    className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-3 text-sm font-bold text-white tabular-nums focus:border-emerald-400 focus:outline-none"
+                    className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-2 text-center text-base font-black text-white tabular-nums focus:border-white focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    sets
+                <label className="space-y-1 text-center">
+                  <span className="block text-xs font-black tracking-wider text-zinc-400 uppercase">
+                    SETS
                   </span>
                   <input
                     type="number"
@@ -657,13 +563,13 @@ export function BibliotheekClient({
                     required
                     value={wSets}
                     onChange={(e) => setWSets(e.target.value)}
-                    className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-3 text-sm font-bold text-white tabular-nums focus:border-emerald-400 focus:outline-none"
+                    className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-2 text-center text-base font-black text-white tabular-nums focus:border-white focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    kcal (opt.)
+                <label className="space-y-1 text-center">
+                  <span className="block text-xs font-black tracking-wider text-zinc-400 uppercase">
+                    KCAL
                   </span>
                   <input
                     type="number"
@@ -672,19 +578,18 @@ export function BibliotheekClient({
                     placeholder="-"
                     value={wKcal}
                     onChange={(e) => setWKcal(e.target.value)}
-                    className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-3 text-sm font-bold text-white tabular-nums focus:border-emerald-400 focus:outline-none"
+                    className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-950 px-2 text-center text-base font-black text-white placeholder:text-zinc-500 tabular-nums focus:border-white focus:outline-none"
                   />
                 </label>
               </div>
 
-              <div className="flex gap-2.5 pt-1">
+              <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="submit"
                   disabled={saving || !wName.trim()}
-                  className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-extrabold text-zinc-950 transition-all active:scale-[0.99] hover:bg-emerald-400 disabled:opacity-40"
+                  className="min-h-14 rounded-2xl border-2 border-white bg-zinc-800 px-4 py-3 text-base font-black tracking-wide text-white uppercase hover:bg-zinc-700 disabled:opacity-40"
                 >
-                  <Save className="h-4 w-4" />
-                  <span>{saving ? 'opslaan...' : 'wijzigingen opslaan'}</span>
+                  {saving ? 'OPSLAAN...' : 'OPSLAAN'}
                 </button>
                 <button
                   type="button"
@@ -692,26 +597,20 @@ export function BibliotheekClient({
                     if (!confirmDiscardIfDirty()) return
                     setEditingWorkoutId(null)
                   }}
-                  className="min-h-12 rounded-2xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm font-bold text-zinc-300"
+                  className="min-h-14 rounded-2xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-base font-black tracking-wide text-white uppercase hover:bg-zinc-800"
                 >
-                  annuleren
+                  ANNULEREN
                 </button>
               </div>
             </form>
           )}
 
-          {/* Lijst met workouts binnen deze spiergroep */}
           {groupWorkouts.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-zinc-800 bg-zinc-900/70 p-8 text-center">
-              <p className="text-base font-bold text-white">
-                nog geen workouts voor {activeGroup.name}
-              </p>
-              <p className="mt-1 text-sm text-zinc-400">
-                tik rechtsboven op <span className="font-bold text-emerald-400">+ nieuwe workout</span> om je eerste oefening toe te voegen.
-              </p>
+            <div className="rounded-3xl border border-zinc-800 bg-zinc-900 px-6 py-5 text-lg font-black tracking-wide text-white uppercase">
+              GEEN WORKOUTS
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {groupWorkouts.map((workout) => {
                 const isSelected = editingWorkoutId === workout.id
                 return (
@@ -719,32 +618,26 @@ export function BibliotheekClient({
                     key={workout.id}
                     type="button"
                     onClick={() => startEditWorkout(workout)}
-                    className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-3xl border p-4 text-left transition-all active:scale-[0.99] ${
+                    className={`flex min-h-16 w-full items-center justify-between gap-3 rounded-3xl px-6 py-4 text-left text-white transition-colors ${
                       isSelected
-                        ? 'border-emerald-400 bg-emerald-950/35'
-                        : 'border-zinc-800 bg-zinc-900 hover:border-zinc-700'
+                        ? 'border-2 border-white bg-zinc-800'
+                        : 'border border-zinc-800 bg-zinc-900 hover:border-zinc-600'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-zinc-950 text-emerald-400">
-                        <Dumbbell className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <p className="text-sm font-bold text-white">
-                          {workout.name}
-                        </p>
-                        <p className="text-xs text-zinc-400 tabular-nums">
-                          {workout.estimated_duration_min} min •{' '}
-                          {workout.default_sets} sets
-                          {workout.estimated_kcal !== null
-                            ? ` • ${workout.estimated_kcal} kcal`
-                            : ''}
-                        </p>
-                      </div>
+                    <div>
+                      <p className="text-lg font-black tracking-wide text-white uppercase sm:text-xl">
+                        {workout.name}
+                      </p>
+                      <p className="mt-0.5 text-xs font-extrabold tracking-wider text-zinc-400 uppercase tabular-nums">
+                        {workout.estimated_duration_min} MIN • {workout.default_sets} SETS
+                        {workout.estimated_kcal !== null
+                          ? ` • ${workout.estimated_kcal} KCAL`
+                          : ''}
+                      </p>
                     </div>
 
-                    <span className="rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200">
-                      wijzigen
+                    <span className="text-xs font-black tracking-wider text-white uppercase">
+                      BEWERK
                     </span>
                   </button>
                 )
