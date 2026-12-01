@@ -2,9 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Calendar, Trophy, Layers } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { MuscleBodyDiagram } from '@/components/musclebodydiagram'
 
 export type HistoryItem = {
   id: string
@@ -88,13 +86,10 @@ export function HistorieClient({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 text-white">
       {sessions.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-zinc-800 bg-zinc-900/70 p-8 text-center">
-          <p className="text-base font-bold text-white">nog geen trainingen in historie</p>
-          <p className="mt-1 text-sm text-zinc-400">
-            plan een sessie in via de weekplanning om je historie op te bouwen.
-          </p>
+        <div className="rounded-3xl border border-zinc-800 bg-zinc-900 px-6 py-5 text-lg font-black tracking-wide text-white uppercase">
+          GEEN TRAININGEN
         </div>
       ) : (
         sessions.map((session) => {
@@ -106,73 +101,42 @@ export function HistorieClient({
             )
           )
           const score = calculateSessionScore(session)
-          const primaryMuscle = muscles[0] ?? null
 
           return (
             <article
               key={session.id}
-              className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-zinc-700"
+              className="space-y-3 rounded-3xl border border-zinc-800 bg-zinc-900 p-5"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-white tabular-nums">
-                      <Calendar className="h-4 w-4 text-emerald-400" />
-                      {session.scheduled_date}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                        session.status === 'completed'
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-zinc-800 text-zinc-300'
-                      }`}
-                    >
-                      {session.status}
-                    </span>
-                  </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-xl font-black tracking-wide text-white uppercase tabular-nums">
+                  {session.scheduled_date}
+                </span>
+                <span className="text-sm font-black tracking-wider text-zinc-300 uppercase tabular-nums">
+                  SCORE {score}
+                </span>
+              </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-zinc-500" />
-                    {muscles.length > 0 ? (
-                      muscles.map((m) => (
-                        <span
-                          key={m}
-                          className="rounded-xl border border-emerald-500/25 bg-emerald-950/30 px-2.5 py-1 text-xs font-semibold text-emerald-300"
-                        >
-                          {m}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-xs text-zinc-500">geen spiergroep</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <div className="rounded-2xl border border-emerald-500/30 bg-zinc-950 px-3.5 py-2 text-right">
-                    <div className="flex items-center justify-end gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                      <Trophy className="h-3 w-3" />
-                      <span>score</span>
-                    </div>
-                    <p className="text-xl font-extrabold text-white tabular-nums">
-                      {score}
-                    </p>
-                  </div>
-
-                  <MuscleBodyDiagram activeMuscleGroup={primaryMuscle} compact />
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold tracking-wider text-zinc-400 uppercase">
+                <span>
+                  {muscles.length > 0 ? muscles.join(' • ') : 'GEEN SPIERGROEP'}
+                </span>
+                <span>
+                  {session.status === 'completed' ? 'AFGEROND' : 'GEPLAND'}
+                </span>
               </div>
 
               {(session.session_workouts ?? []).length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-1.5 border-t border-zinc-800/90 pt-3">
+                <div className="space-y-2 border-t border-zinc-800 pt-3">
                   {session.session_workouts.map((sw) => (
                     <Link
                       key={sw.id}
                       href={`/dashboard/log/${sw.id}`}
-                      className="rounded-xl bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:text-emerald-300"
+                      className="flex min-h-12 items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-sm font-black tracking-wide text-white uppercase transition-colors hover:border-white hover:bg-zinc-800"
                     >
-                      {sw.is_completed ? '✓ ' : ''}
-                      {sw.workouts?.name ?? 'workout'}
+                      <span>{sw.workouts?.name ?? 'WORKOUT'}</span>
+                      <span className="text-xs font-extrabold tracking-wider text-zinc-300 uppercase">
+                        {sw.is_completed ? 'GEREED' : 'OPEN'}
+                      </span>
                     </Link>
                   ))}
                 </div>
@@ -187,11 +151,9 @@ export function HistorieClient({
           type="button"
           disabled={loadingMore}
           onClick={() => void loadOlderSessions()}
-          className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-5 py-3 text-sm font-bold text-emerald-300 transition-all active:scale-[0.99] hover:border-emerald-500/50 hover:bg-zinc-800 disabled:opacity-40"
+          className="flex min-h-14 w-full items-center justify-center rounded-3xl border border-zinc-700 bg-zinc-900 px-5 py-3 text-base font-black tracking-wide text-white uppercase transition-colors hover:border-white hover:bg-zinc-800 disabled:opacity-40"
         >
-          {loadingMore
-            ? '10 oudere trainingen laden...'
-            : '10 trainingen daarvoor weergeven'}
+          {loadingMore ? 'LADEN...' : 'MEER LADEN'}
         </button>
       )}
     </div>
