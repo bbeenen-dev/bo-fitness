@@ -332,6 +332,33 @@ export function BibliotheekClient({
     router.refresh()
   }
 
+  async function handleDeleteWorkout() {
+    if (!editingWorkoutId || editingWorkoutId === 'new') return
+    if (!window.confirm('weet je het zeker?')) return
+
+    setSaving(true)
+    setErrorMsg(null)
+    setFeedback(null)
+
+    const supabase = createClient()
+    const { error } = await supabase
+      .from('workouts')
+      .delete()
+      .eq('id', editingWorkoutId)
+
+    setSaving(false)
+
+    if (error) {
+      setErrorMsg(error.message)
+      return
+    }
+
+    setWorkouts((prev) => prev.filter((w) => w.id !== editingWorkoutId))
+    setEditingWorkoutId(null)
+    setFeedback('WORKOUT VERWIJDERD')
+    router.refresh()
+  }
+
   return (
     <div className="space-y-4 text-white">
       <h1 className="text-3xl font-black tracking-wide text-white uppercase sm:text-4xl">
@@ -602,6 +629,17 @@ export function BibliotheekClient({
                   ANNULEREN
                 </button>
               </div>
+
+              {editingWorkoutId !== 'new' && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleDeleteWorkout()}
+                  className="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-rose-500 bg-zinc-950 px-4 py-3 text-base font-black tracking-wide text-white uppercase transition-colors hover:bg-rose-950/50 disabled:opacity-40"
+                >
+                  WORKOUT VERWIJDEREN
+                </button>
+              )}
             </form>
           )}
 
